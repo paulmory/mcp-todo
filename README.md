@@ -2,6 +2,8 @@
 
 A task manager with a web interface and an MCP server. Both interfaces use the same application services and SQLite database. Tasks support reusable tags, due dates, times, priorities, and statuses.
 
+See [CHANGELOG.md](CHANGELOG.md) for the project history and upcoming changes.
+
 ## Requirements and setup
 
 - Node.js 22.6 or later.
