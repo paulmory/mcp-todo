@@ -4,3 +4,7 @@ node_modules/
 *.sqlite-wal
 .env
 dist/
+.DS_Store
+test-results/
+playwright-report/
+.vitest/

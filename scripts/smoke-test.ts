@@ -214,6 +214,32 @@ try {
   });
   assert(secondCreated.id && secondCreated.title === 'Second smoke test task', 'Second task creation failed.');
 
+  const updated = await requestJson(baseUrl, `/api/tasks/${created.id}`, {
+    method: 'POST',
+    body: {
+      title: 'Updated smoke test task',
+      tags: ['Smoke test', 'saved'],
+      description: 'Updated and read back by the isolated smoke test.',
+      dueDate,
+      dueTime: '14:30',
+      priority: 'low',
+    },
+    token: accessToken,
+  });
+  assert(
+    updated.id === created.id
+      && updated.title === 'Updated smoke test task'
+      && updated.description === 'Updated and read back by the isolated smoke test.'
+      && updated.dueDate === dueDate
+      && updated.dueTime === '14:30'
+      && updated.priority === 'low'
+      && updated.tags.includes('saved'),
+    'Task changes were not saved.',
+  );
+
+  const savedTask = await requestJson(baseUrl, `/api/tasks?q=${encodeURIComponent('Updated smoke test task')}`, { token: accessToken });
+  assert(savedTask.some((task) => task.id === created.id && task.dueTime === '14:30'), 'Saved task changes were not persisted.');
+
   const openTasks = await requestJson(baseUrl, '/api/tasks?status=open&tags=Smoke%20test', { token: accessToken });
   assert(Array.isArray(openTasks) && openTasks.some((task) => task.id === created.id), 'Task tag filtering failed.');
 
@@ -254,7 +280,7 @@ try {
   const tagDeleted = await mcp.callTool('delete_tag', { name: 'smoke lifecycle' });
   assert(tagDeleted.data.deleted, 'MCP tag cleanup failed.');
 
-  console.log('Smoke test passed: authenticated user token, web task API, tags, pagination, schedule, calendar counts, day plan, status updates, and MCP task/tag create-delete lifecycle.');
+  console.log('Smoke test passed: authenticated user token, task creation and edit persistence, tags, pagination, schedule, calendar counts, day plan, status updates, and MCP task/tag create-delete lifecycle.');
 } finally {
   await mcp?.close();
   if (child.exitCode === null && child.signalCode === null) {

@@ -5,12 +5,14 @@ A task manager with a web interface and an MCP server. Both interfaces use the s
 ## Requirements and setup
 
 - Node.js 22.6 or later.
-- Run `npm install` to install dependencies.
-- Run `npm run dev` to start the web interface and API for development. The web app is available at [http://127.0.0.1:5173](http://127.0.0.1:5173); Vite proxies API requests to `127.0.0.1:4178`.
-- Run `npm start` to build the web app and start the production web/API server at [http://127.0.0.1:4178](http://127.0.0.1:4178).
-- Run `npm run build` to build the web app without starting the server.
-- Run `npm run test:smoke` to build and run the isolated web/API smoke test against a temporary SQLite database.
-- Run `npm run user:create` to create a user and access token. The command prints the token once; store it securely.
+- Install the project-pinned pnpm version once with `npm install --global pnpm@12.23.0`, then run `pnpm install` to install project dependencies. Use pnpm for project commands.
+- Run `pnpm dev` to start the web interface and API for development. The web app is available at [http://127.0.0.1:5173](http://127.0.0.1:5173); Vite proxies API requests to `127.0.0.1:4178`.
+- Run `pnpm start` to build the web app and start the production web/API server at [http://127.0.0.1:4178](http://127.0.0.1:4178).
+- Run `pnpm build` to build the web app without starting the server.
+- Run `pnpm test` to run the unit tests once, or `pnpm test:watch` to rerun them as files change.
+- Run `pnpm test:smoke` to build and run the isolated web/API smoke test against a temporary SQLite database.
+- Run `pnpm exec playwright install chromium` once to install the browser used by E2E tests, then `pnpm test:e2e` to verify task creation and editing through the browser UI on a temporary SQLite database.
+- Run `pnpm user:create` to create a user and access token. The command prints the token once; store it securely.
 
 The MCP server is a separate stdio process. Configure it in your MCP client using the client’s equivalent of `command`, `args`, and `env`:
 
@@ -69,7 +71,7 @@ The adapter boundary isolates connection creation, but query code currently uses
 
 Dates use the `YYYY-MM-DD` format. Priorities are `low`, `normal`, and `high`. Statuses are `open`, `done`, and `deferred`. Without a status filter, `list_tasks` returns open tasks.
 
-By default, `get_day_plan` returns up to 8 open tasks: overdue tasks, tasks due on or before the selected date, and undated high- or normal-priority tasks. Completed and deferred tasks are excluded. Undated low-priority tasks are not included.
+By default, `get_day_plan` returns up to 8 open tasks with due dates: overdue tasks, then tasks due on the selected date. Completed, deferred, and undated tasks are excluded. The web schedule also excludes undated tasks.
 
 ## Backups
 
@@ -78,7 +80,7 @@ MCP-ToDo creates one verified SQLite snapshot per UTC day when the web/API serve
 Create an additional snapshot at any time with:
 
 ```sh
-npm run backup
+pnpm backup
 ```
 
 Snapshots are made with SQLite `VACUUM INTO`, checked with `PRAGMA integrity_check`, and stored with owner-only file permissions. Set `MCP_TODO_BACKUP_DIR` to change the snapshot directory. Manual and pre-migration snapshots are not automatically removed.

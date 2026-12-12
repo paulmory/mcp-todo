@@ -128,6 +128,20 @@
   .task-actions .icon-button {
     @apply h-11 w-11;
   }
+  .plan-drag-handle {
+    @apply cursor-grab text-muted hover:text-accent;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .plan-dragging {
+    position: relative;
+    z-index: 2;
+    cursor: grabbing;
+    box-shadow: 0 6px 18px rgb(0 0 0 / 15%);
+  }
+  .plan-drop-before { box-shadow: inset 0 2px var(--color-accent); }
+  .plan-drop-after { box-shadow: inset 0 -2px var(--color-accent); }
   .task-tag-list {
     @apply inline-flex min-w-0 max-w-full flex-nowrap items-center gap-x-2 overflow-hidden whitespace-nowrap;
     flex: 1 1 auto;
@@ -148,6 +162,53 @@
   }
   .tag-link[aria-pressed="true"] {
     @apply font-semibold text-accent;
+  }
+  .task-description-summary {
+    @apply cursor-pointer list-none rounded-sm text-muted;
+  }
+  .task-description-summary::-webkit-details-marker {
+    display: none;
+  }
+  .task-description-summary:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  .task-description-preview {
+    @apply line-clamp-2 whitespace-pre-wrap;
+  }
+  .task-description-expand,
+  .task-description-collapse {
+    @apply mt-1 inline-flex items-center gap-1 text-accent;
+  }
+  .task-description-expand svg,
+  .task-description-collapse svg {
+    @apply h-3.5 w-3.5 shrink-0;
+  }
+  .task-description-collapse svg {
+    rotate: 180deg;
+  }
+  .task-description-collapse,
+  .task-description[open] .task-description-preview,
+  .task-description[open] .task-description-expand {
+    display: none;
+  }
+  .task-description[open] .task-description-collapse {
+    display: inline-flex;
+    white-space: nowrap;
+  }
+  .task-description[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  .task-description[open] .task-description-summary {
+    order: 1;
+    margin-top: 0.25rem;
+  }
+  .task-description[open] .task-description-full {
+    order: 0;
+  }
+  .task-description-full {
+    @apply mt-1 whitespace-pre-wrap;
   }
   .empty-state {
     @apply px-5 py-12 text-center;

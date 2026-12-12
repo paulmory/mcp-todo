@@ -60,14 +60,11 @@ const statements = {
   updateTask: db.prepare('UPDATE tasks SET title=?,description=?,due_date=?,due_time=?,priority=?,updated_at=? WHERE user_id=? AND id=?'),
   setTaskStatus: db.prepare('UPDATE tasks SET status=?,updated_at=? WHERE user_id=? AND id=?'),
   dayPlan: db.prepare(`${taskSelect}
-    WHERE t.user_id=? AND t.status='open'
-      AND ((t.due_date IS NOT NULL AND t.due_date<=?)
-        OR (t.due_date IS NULL AND t.priority IN ('high','normal')))
-    ORDER BY CASE
-        WHEN t.due_date IS NOT NULL AND t.due_date<? THEN 0
-        WHEN t.due_date=? THEN 1
-        WHEN t.due_date IS NULL AND t.priority='high' THEN 2
-        ELSE 3
+    LEFT JOIN plan_order po ON po.user_id=t.user_id AND po.task_id=t.id AND po.plan_date=?
+    WHERE t.user_id=? AND t.status='open' AND t.due_date<=?
+    ORDER BY po.position IS NULL,po.position,CASE
+        WHEN t.due_date<? THEN 0
+        ELSE 1
       END,
       ${taskOrderBy}
     LIMIT ?`),
@@ -252,13 +249,39 @@ export function listTasks(filters: {
 export function listScheduleTasks(date, includeBacklog = false, limit = 100, offset = 0) {
   validateDate(date, 'schedule date');
   ({ limit, offset } = pagination(limit, offset));
-  const where = includeBacklog ? 't.user_id=? AND t.status=\'open\' AND (t.due_date<=? OR t.due_date IS NULL)' : 't.user_id=? AND t.status=\'open\' AND t.due_date=?';
-  const rows = prepare(`${taskSelect} WHERE ${where}
-    ORDER BY ${taskOrderBy}
-    LIMIT ? OFFSET ?`).all(currentUserId(), date, limit + 1, offset);
+  const where = includeBacklog ? 't.user_id=? AND t.status=\'open\' AND t.due_date<=?' : 't.user_id=? AND t.status=\'open\' AND t.due_date=?';
+  const rows = prepare(`${taskSelect}
+    LEFT JOIN plan_order po ON po.user_id=t.user_id AND po.task_id=t.id AND po.plan_date=?
+    WHERE ${where}
+    ORDER BY po.position IS NULL,po.position,${taskOrderBy}
+    LIMIT ? OFFSET ?`).all(date, currentUserId(), date, limit + 1, offset);
   const hasMore = rows.length > limit;
   const tasks = withTags(rows.slice(0, limit));
   return { tasks, hasMore, nextOffset: offset + tasks.length };
+}
+
+export function reorderSchedule(date, includeBacklog, orderedIds) {
+  validateDate(date, 'schedule date');
+  if (!Array.isArray(orderedIds) || orderedIds.length < 2 || orderedIds.length > 1000
+    || orderedIds.some((id) => typeof id !== 'string')
+    || new Set(orderedIds).size !== orderedIds.length) {
+    throw new Error('Provide 2 to 1000 unique task IDs in the requested order.');
+  }
+  const userId = currentUserId();
+  const find = db.prepare('SELECT due_date AS dueDate,status FROM tasks WHERE user_id=? AND id=?');
+  const save = db.prepare(`INSERT INTO plan_order(user_id,plan_date,task_id,position) VALUES(?,?,?,?)
+    ON CONFLICT(user_id,plan_date,task_id) DO UPDATE SET position=excluded.position`);
+  transaction(() => {
+    orderedIds.forEach((id, position) => {
+      const task = find.get(userId, id);
+      if (!task || task.status !== 'open' || !task.dueDate
+        || (includeBacklog ? task.dueDate > date : task.dueDate !== date)) {
+        throw new Error('All reordered tasks must belong to this day plan.');
+      }
+      save.run(userId, date, id, position);
+    });
+  });
+  return { saved: true };
 }
 
 export function getCalendarCounts(from, to) {
@@ -272,18 +295,12 @@ export function dayPlan(date, limit = 8) {
   validateDate(date, 'plan date');
   const { limit: pageSize } = pagination(limit, 0, 100);
 
-  const tasks = statements.dayPlan.all(currentUserId(), date, date, date, pageSize);
+  const tasks = statements.dayPlan.all(date, currentUserId(), date, date, pageSize);
   return withTags(tasks).map((task, index) => ({
     position: index + 1,
-    reason: task.dueDate && (task.dueDate < date || isOverdue(task.dueDate, task.dueTime))
+    reason: task.dueDate < date || isOverdue(task.dueDate, task.dueTime)
       ? 'Overdue task'
-      : task.dueDate === date
-        ? 'Due on the selected date'
-        : task.priority === 'high'
-          ? 'High priority, no due date'
-          : task.priority === 'normal'
-            ? 'Normal priority, no due date'
-            : 'Low priority, no due date',
+      : 'Due on the selected date',
     ...task,
   }));
 }

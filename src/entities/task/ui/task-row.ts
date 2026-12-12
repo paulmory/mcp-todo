@@ -15,6 +15,8 @@ const PRIORITY_BARS = [
   [11, 4, 3, 10],
 ];
 const PRIORITY_MASKS = { low: 0b001, normal: 0b011, high: 0b111 };
+const DESCRIPTION_COLLAPSE_LENGTH = 180;
+const DESCRIPTION_PREVIEW_LENGTH = 160;
 
 export function priorityIcon(level, labels) {
   const activeBars = PRIORITY_MASKS[level] ?? PRIORITY_MASKS.normal;
@@ -39,6 +41,29 @@ export function renderTaskTags(tags = [], { activeTag, label }) {
   </div>`;
 }
 
+function renderTaskDescription(description, labels) {
+  if (!description) return "";
+
+  const safeDescription = escapeHtml(description);
+  const needsCollapse = description.length > DESCRIPTION_COLLAPSE_LENGTH
+    || description.split("\n").length > 3;
+
+  if (!needsCollapse) {
+    return `<p class="mt-1 whitespace-pre-wrap text-[13px] leading-5 text-muted">${safeDescription}</p>`;
+  }
+
+  const previewText = description.replace(/\s+/g, " ").trim();
+  const preview = escapeHtml(previewText.slice(0, DESCRIPTION_PREVIEW_LENGTH).trimEnd());
+  return `<details class="task-description mt-1 text-[13px] leading-5 text-muted">
+    <summary class="task-description-summary rounded-sm">
+      <span class="task-description-preview">${preview}${previewText.length > DESCRIPTION_PREVIEW_LENGTH ? "…" : ""}</span>
+      <span class="task-description-expand"><svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 5 5 5-5"></path></svg>${escapeHtml(labels.expandDescription)}</span>
+      <span class="task-description-collapse"><svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 5 5 5-5"></path></svg>${escapeHtml(labels.collapseDescription)}</span>
+    </summary>
+    <p class="task-description-full">${safeDescription}</p>
+  </details>`;
+}
+
 function renderEditButton(task, label) {
   return `<button class="icon-button" type="button" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}" data-edit="${task.id}"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"></path></svg></button>`;
 }
@@ -57,15 +82,21 @@ export function renderTaskRow(task, options) {
   const isDone = task.status === "done";
   const safeTitle = escapeHtml(task.title);
   const editLabel = `${labels.edit}: ${task.title}`;
+  const dragHandle = isPlan ? `<button class="plan-drag-handle icon-button" type="button" data-plan-drag="${escapeHtml(task.id)}" aria-label="${escapeHtml(labels.reorderTask)}: ${safeTitle}" title="${escapeHtml(labels.reorderTask)}"><svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor" class="h-4 w-4"><circle cx="5" cy="3" r="1.2"/><circle cx="11" cy="3" r="1.2"/><circle cx="5" cy="8" r="1.2"/><circle cx="11" cy="8" r="1.2"/><circle cx="5" cy="13" r="1.2"/><circle cx="11" cy="13" r="1.2"/></svg></button>` : "";
   const selector = isPlan
-    ? `<span class="pt-2 text-center text-base leading-5 font-semibold text-line">${index + 1}</span>`
+    ? `<div class="flex items-start">${dragHandle}<span class="w-5 pt-2 text-center text-base leading-5 font-semibold text-line">${index + 1}</span></div>`
     : isDone
       ? `<button class="task-check-target task-done-control" type="button" title="${escapeHtml(labels.restore)}" aria-label="${escapeHtml(labels.restoreAria)}" data-status="open" data-id="${task.id}"><span class="task-done-indicator" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="h-2.5 w-2.5"><path d="m3 8 3 3 7-7"></path></svg></span></button>`
 : `<button class="task-check-target task-open-control" type="button" title="${escapeHtml(labels.select(task.title))}" aria-label="${escapeHtml(labels.select(task.title))}" data-status="done" data-id="${task.id}"><span class="task-checkbox-indicator" aria-hidden="true"></span></button>`;
-  const deferButton = !isPlan && !isDone
-    ? `<button class="icon-button" type="button" title="${escapeHtml(labels.defer)}" aria-label="${escapeHtml(labels.defer)}" data-status="deferred" data-id="${task.id}"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></button>`
+  const isDeferred = task.status === "deferred";
+  const statusLabel = isDeferred ? labels.resume : labels.defer;
+  const statusIcon = isDeferred
+    ? `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5"><path d="M3 11a9 9 0 1 1 2.64 6.36"></path><path d="M3 4v7h7"></path></svg>`
+    : `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>`;
+  const statusButton = !isPlan && !isDone
+    ? `<button class="icon-button" type="button" title="${escapeHtml(statusLabel)}" aria-label="${escapeHtml(statusLabel)}" data-status="${isDeferred ? "open" : "deferred"}" data-id="${task.id}">${statusIcon}</button>`
     : "";
-  const actions = `<div class="task-actions">${renderEditButton(task, labels.edit)}${deferButton}</div>`;
+  const actions = `<div class="task-actions">${renderEditButton(task, labels.edit)}${statusButton}</div>`;
   const titleClass = isDone
     ? "text-muted line-through"
     : "text-ink hover:text-accent";
@@ -83,7 +114,7 @@ export function renderTaskRow(task, options) {
         label: labels.tagFilter,
       });
 
-  return `<article class="task-row group grid grid-cols-[40px_minmax(0,1fr)] items-start gap-2 border-b border-line/60 px-2 py-2 hover:bg-tint last:border-b-0">
+  return `<article class="task-row group grid ${isPlan ? "grid-cols-[64px_minmax(0,1fr)]" : "grid-cols-[40px_minmax(0,1fr)]"} items-start gap-2 border-b border-line/60 px-2 py-2 hover:bg-tint last:border-b-0">
     ${selector}
     <div class="task-row-main grid min-w-0 grid-cols-[minmax(0,1fr)_44px] gap-x-2 pt-1">
       <div class="min-w-0">
@@ -97,7 +128,7 @@ export function renderTaskRow(task, options) {
           ${task.dueTime && !overdueByDate ? `<time class="rounded-md px-2 py-1 text-[11px] font-medium ${overdueByTime ? "bg-rose-soft text-rose" : dueWithinNextHour ? "bg-accent-soft text-accent" : "bg-tint text-muted"}" datetime="${escapeHtml(task.dueTime)}">${escapeHtml(task.dueTime)}</time>` : ""}
           ${tags}
         </div>
-        ${task.description ? `<p class="mt-1 whitespace-pre-wrap text-[13px] leading-5 text-muted">${escapeHtml(task.description)}</p>` : ""}
+        ${renderTaskDescription(task.description, labels)}
       </div>
       ${actions}
     </div>

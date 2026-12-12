@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve, sep } from 'node:path';
-import { createTask, updateTask, setTaskStatus, listTasks, listScheduleTasks, getCalendarCounts, dayPlan, getTags } from './entities/task/index.ts';
+import { createTask, updateTask, setTaskStatus, listTasks, listScheduleTasks, reorderSchedule, getCalendarCounts, dayPlan, getTags } from './entities/task/index.ts';
 import { createWebSession, revokeWebSession, userIdForSession, userIdForToken } from './shared/auth/repository.ts';
 import { LOCAL_USER_ID, withUser } from './shared/auth/user-context.ts';
 import { databasePath, db } from './shared/db/index.ts';
@@ -15,7 +15,7 @@ const configuredUserId=configuredToken ? userIdForToken(configuredToken) : null;
 if(configuredToken && !configuredUserId) throw new Error('MCP_TODO_TOKEN is invalid or revoked.');
 const sessionCookie='mcp_todo_session';
 const localHost=['127.0.0.1','::1','localhost'].includes(host);
-const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.ts':'text/javascript; charset=utf-8'};
+const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.ts':'text/javascript; charset=utf-8'};
 const web=createServer(async(req,res)=>{
   try {
     const requestUrl=new URL(req.url || '/', 'http://localhost');
@@ -64,6 +64,7 @@ const web=createServer(async(req,res)=>{
     if(req.method==='POST' && req.url?.startsWith('/api/')) {
       const body=await readBody(req); let data;
       if(req.url==='/api/tasks') data=createTask(body);
+      else if(req.url==='/api/schedule/order') data=reorderSchedule(body.date,body.includeBacklog===true,body.orderedIds);
       else if(req.url.startsWith('/api/tasks/')) {
         const parts=req.url.split('/'); const id=decodeURIComponent(parts[3]||'');
         if(parts[4]==='status') data=setTaskStatus(id,body.status); else data=updateTask(id,body);

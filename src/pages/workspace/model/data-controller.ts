@@ -30,6 +30,8 @@ export function createWorkspaceDataController({
   let viewLoadGeneration = 0;
   let tasksPageLoading = false;
   let planPageLoading = false;
+  let planOrderSave = Promise.resolve();
+  let planOrderRevision = 0;
   const planList = createVirtualList<{ id: string | number }>({
     container: $("#planItems"),
     getKey: (task) => task.id,
@@ -216,6 +218,27 @@ export function createWorkspaceDataController({
     }
   }
 
+  async function movePlanTask(from, to) {
+    if (state.view !== 'plan' || from === to || from < 0 || to < 0
+      || from >= state.planTasks.length || to >= state.planTasks.length) return;
+    const date = $('#planDate').value;
+    const [task] = state.planTasks.splice(from, 1);
+    state.planTasks.splice(to, 0, task);
+    planList.setItems(state.planTasks);
+    const revision = ++planOrderRevision;
+    const orderedIds = state.planTasks.map((item) => item.id);
+    planOrderSave = planOrderSave.catch(() => {}).then(() => api('/api/schedule/order', {
+        method: 'POST',
+        body: JSON.stringify({ date, includeBacklog: date === today(), orderedIds }),
+      }));
+    try {
+      await planOrderSave;
+    } catch (error) {
+      toast(getLanguage() === 'ru' ? error.message : t('requestFailed'));
+      if (revision === planOrderRevision && state.view === 'plan' && $('#planDate').value === date) await loadPlan();
+    }
+  }
+
   async function changeTaskStatus(taskId, nextStatus) {
     try {
       await api(`/api/tasks/${taskId}/status`, {
@@ -255,6 +278,7 @@ export function createWorkspaceDataController({
     isTasksLoading: () => tasksPageLoading,
     invalidateAvailableTags,
     loadMorePlanTasks,
+    movePlanTask,
     loadMoreTasks,
     loadPlan,
     loadTasks,

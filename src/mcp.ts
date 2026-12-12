@@ -39,7 +39,7 @@ register('update_task','Update a task by its stable ID.',{
   id:z.string().uuid().describe('Stable task ID'),title:z.string().min(1).optional(),tags:z.array(z.string().min(1).max(100)).optional().describe('Replace assigned tags; provide an empty array to clear them'),description:z.string().nullable().optional(),dueDate:optionalDate,dueTime:optionalTime,priority:priority.optional()
 },({id,...changes})=>updateTask(id,changes));
 register('update_task_status','Complete or defer a task by its stable ID, or reopen it.',{id:z.string().uuid(),status},({id,status})=>setTaskStatus(id,status));
-register('get_day_plan','Build a suggested plan from open tasks: overdue tasks, tasks due on the selected date, then undated tasks by priority. This does not modify data.',{
+register('get_day_plan','Build a suggested plan from open dated tasks: overdue tasks, then tasks due on the selected date. This does not modify data.',{
   date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe('Selected date in YYYY-MM-DD format'),limit:z.number().int().min(1).max(100).optional().describe('Maximum number of tasks (default: 8)')
 },({date,limit})=>dayPlan(date,limit ?? 8));
 

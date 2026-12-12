@@ -5,6 +5,7 @@ export {
   getCalendarCounts,
   getTask,
   listScheduleTasks,
+  reorderSchedule,
   listTasks,
   setTaskStatus,
   updateTask,

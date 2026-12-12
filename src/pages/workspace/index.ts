@@ -10,6 +10,7 @@ import { bindWorkspacePopupDismissal } from "./lib/dismiss-popups.ts";
 import { bindTaskCardActions } from "./lib/task-card-actions.ts";
 import { createTasksView } from "../../widgets/tasks-view/index.ts";
 import { createScheduleView } from "../../widgets/schedule-view/index.ts";
+import { bindPlanReorder } from "../../features/plan-reorder/controller.ts";
 
 export function initWorkspace() {
   // The UI is server-rendered HTML with stable IDs; centralize DOM access here.
@@ -217,7 +218,15 @@ export function initWorkspace() {
     invalidateAvailableTags,
     loadMorePlanTasks,
     loadMoreTasks,
+    movePlanTask,
   } = dataController;
+
+  bindPlanReorder({
+    container: $('#planItems'),
+    getCount: () => state.planTasks.length,
+    move: (from, to) => { void movePlanTask(from, to); },
+    announce: (position) => { $('#planOrderStatus').textContent = t('planPosition', { position }); },
+  });
 
   taskEditor.bind();
 

@@ -133,11 +133,13 @@ export function createTaskFilters({
   }
 
   function selectMobileTagScope(kind, tag = null) {
-    if (kind === "tag") updateTagSearch(tag);
-    else {
-      removeTagSearch();
-      state.untagged = kind === "untagged";
+    if (kind === "tag") {
+      closeMobileTagPopup();
+      toggleTagFilter(tag);
+      return;
     }
+    removeTagSearch();
+    state.untagged = kind === "untagged";
     closeMobileTagPopup();
     loadTasks();
   }
@@ -162,7 +164,7 @@ export function createTaskFilters({
       <div class="my-2 border-t border-line"></div>
       ${visibleTags.map((tag) => `<button type="button" class="${scopeClass(state.tag === tag.name && !state.untagged)}" data-mobile-tag="${escapeHtml(tag.name)}"><span class="min-w-0 truncate">${escapeHtml(tag.name)}</span><span class="ml-2 rounded-full bg-meta-chip px-2 py-0.5 text-[11px] text-muted">${tag.openTasks}</span></button>`).join("") || `<p class="px-3 py-2 text-xs text-muted">${t("projectsEmpty")}</p>`}`;
     all("[data-tag]").forEach((button) => {
-      button.onclick = () => { updateTagSearch(button.dataset.tag); loadTasks(); };
+      button.onclick = () => toggleTagFilter(button.dataset.tag);
     });
     all("[data-mobile-scope]").forEach((button) => {
       button.onclick = () => selectMobileTagScope(button.dataset.mobileScope);

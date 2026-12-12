@@ -175,6 +175,17 @@ function initializeFromExistingData(db: DatabaseSync): void {
 // After release, preserve this migration and append new versions instead.
 const migrations: Migration[] = [
   { version: 1, name: "initial-schema", up: initializeFromExistingData },
+  { version: 5, name: "plan-order", up: (db) => db.exec(`
+    CREATE TABLE plan_order (
+      user_id TEXT NOT NULL,
+      plan_date TEXT NOT NULL,
+      task_id TEXT NOT NULL,
+      position INTEGER NOT NULL,
+      PRIMARY KEY(user_id,plan_date,task_id),
+      FOREIGN KEY(user_id,task_id) REFERENCES tasks(user_id,id) ON DELETE CASCADE
+    );
+    CREATE INDEX plan_order_position ON plan_order(user_id,plan_date,position);
+  `) },
 ];
 
 export function runMigrations(db: DatabaseSync, databasePath: string): void {
@@ -183,27 +194,30 @@ export function runMigrations(db: DatabaseSync, databasePath: string): void {
   );
 
   // The unreleased version 4 schema already matches the initial baseline.
-  if (currentVersion === 4) {
-    if (isCurrentSchema(db)) return;
+  if (currentVersion === 4 && !isCurrentSchema(db)) {
     throw new Error("Database schema version 4 is incomplete or incompatible; refusing to rewrite it.");
   }
-  if (currentVersion > 4) {
+  if (currentVersion > 5) {
     throw new Error(`Database schema version ${currentVersion} is newer than this application supports.`);
   }
-  if (currentVersion === 1 && isCurrentSchema(db)) return;
-
-  const [initial] = migrations;
+  const needsInitial = currentVersion < 4 && !isCurrentSchema(db);
+  const pending = needsInitial
+    ? migrations
+    : migrations.filter((migration) => migration.version > currentVersion && migration.version !== 1);
+  if (!pending.length) return;
   const existingTables = tableNames(db);
   if (existingTables.size > 0) {
     createDatabaseBackup(db, databasePath, "pre-migration");
   }
   db.exec("BEGIN IMMEDIATE");
   try {
-    initial.up(db);
-    db.exec(`PRAGMA user_version=${initial.version}`);
+    for (const migration of pending) {
+      migration.up(db);
+      db.exec(`PRAGMA user_version=${migration.version}`);
+    }
     db.exec("COMMIT");
   } catch (error) {
     db.exec("ROLLBACK");
-    throw new Error(`Database migration ${initial.version} (${initial.name}) failed.`, { cause: error });
+    throw new Error("Database migration failed.", { cause: error });
   }
 }

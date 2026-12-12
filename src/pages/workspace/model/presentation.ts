@@ -85,11 +85,15 @@ export function createWorkspacePresentation({
       labels: {
         edit: t("editTaskAria"),
         defer: t("deferTask"),
+        resume: t("resumeTask"),
         restore: t("restoreTask"),
         restoreAria: t("restoreTaskAria"),
         select: (title) => t("selectTask", { title }),
         deferred: t("deferredBadge"),
         tagFilter: t("projectFilter"),
+        expandDescription: t("expandDescription"),
+        collapseDescription: t("collapseDescription"),
+        reorderTask: t("reorderTask"),
       },
       priorityLabels: {
         high: t("priorityHigh"),
